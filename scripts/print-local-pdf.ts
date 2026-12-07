@@ -1,35 +1,32 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 
-const PRINTER_NAME = 'POS Printer 203DPI  Series';
-const PDF_PATH = resolve('samples/local/precuenta-orden-23-80mm.pdf');
+import { pilotSample } from '../src/infrastructure/config/pilot-config.js';
 
-const EXPECTED_SHA256 =
-  '7a4b2043741836743264572a5bd742e74b6ad5976620568fdfea4ffdc6739567';
+import { loadLocalConfig } from '../src/infrastructure/config/local-config-store.js';
 
-type PrinterAdapter = {
-  getPrinters: () => Promise<Array<{ name: string }>>;
-  print: (
-    filePath: string,
-    options: {
-      printer: string;
-      copies: number;
-      scale: 'noscale';
-    },
-  ) => Promise<void>;
-};
+import { destinationKey } from '../src/core/printers/printer.types.js';
 
-let sendStarted = false;
+import { resolvePrinter } from '../src/core/routing/resolve-printer.js';
 
-async function verifySample(): Promise<void> {
-  const bytes = await readFile(PDF_PATH);
-  const hash = createHash('sha256').update(bytes).digest('hex');
+import {
+  assertPrinterAvailable,
+  printLocalPdf,
+} from '../src/adapters/windows/windows-pdf-printer.js';
 
-  if (hash !== EXPECTED_SHA256) {
+import {
+  createAttempt,
+  recordAttemptEvent,
+} from '../src/infrastructure/storage/attempt-store.js';
+
+async function verifySample(filePath: string): Promise<void> {
+  const bytes = await readFile(filePath);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+
+  if (sha256 !== pilotSample.sha256) {
     throw new Error(
       'El archivo no coincide con la muestra validada. No se imprimirá.',
     );
@@ -37,27 +34,22 @@ async function verifySample(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (process.platform !== 'win32') {
-    throw new Error('Esta prueba requiere Windows.');
-  }
+  const config = await loadLocalConfig();
 
-  const require = createRequire(import.meta.url);
-  const adapter = require('pdf-to-printer') as PrinterAdapter;
+  const printer = resolvePrinter(config.printers, pilotSample.destination);
 
-  await verifySample();
+  const filePath = resolve(pilotSample.relativePath);
 
-  const printers = await adapter.getPrinters();
+  await verifySample(filePath);
+  await assertPrinterAvailable(printer.windowsQueueName);
 
-  if (!printers.some((printer) => printer.name === PRINTER_NAME)) {
-    throw new Error(`Windows no muestra la impresora "${PRINTER_NAME}".`);
-  }
-
-  console.log(`\nImpresora: ${PRINTER_NAME}`);
-  console.log(`Documento: ${PDF_PATH}`);
-  console.log('Copias: 1');
-  console.log('Escala: original, sin ajuste automático.');
-  console.log('El tamaño de papel debe estar configurado en el controlador.');
-  console.log('No habrá reintentos automáticos.\n');
+  console.log('\nPRUEBA LOCAL');
+  console.log(`Destino: ${destinationKey(pilotSample.destination)}`);
+  console.log(`Impresora local: ${printer.name}`);
+  console.log(`Cola Windows: ${printer.windowsQueueName}`);
+  console.log(`Perfil: ${printer.profile.id}`);
+  console.log(`Archivo: ${filePath}`);
+  console.log('Una copia. Escala original. Sin reintentos automáticos.');
 
   const terminal = createInterface({ input: stdin, output: stdout });
 
@@ -65,46 +57,130 @@ async function main(): Promise<void> {
 
   try {
     confirmation = await terminal.question(
-      'Escribe IMPRIMIR para enviar una copia, o Enter para cancelar: ',
+      '\nEscribe IMPRIMIR para enviar una copia, o Enter para cancelar: ',
     );
   } finally {
     terminal.close();
   }
 
   if (confirmation.trim() !== 'IMPRIMIR') {
-    console.log('Prueba cancelada. No se envió el documento.');
+    console.log('Cancelado. No se creó un intento ni se envió el documento.');
     return;
   }
 
-  // Comprobar de nuevo después de la confirmación.
-  await verifySample();
+  await verifySample(filePath);
 
-  sendStarted = true;
-  console.log('\nIniciando el envío mediante el auxiliar de impresión...');
+  const attemptId = randomUUID();
 
-  await adapter.print(PDF_PATH, {
-    printer: PRINTER_NAME,
-    copies: 1,
-    scale: 'noscale',
+  await createAttempt({
+    schemaVersion: 1,
+    attemptId,
+    createdAt: new Date().toISOString(),
+    mode: 'LOCAL_PILOT',
+    destination: pilotSample.destination,
+    printer: {
+      id: printer.id,
+      windowsQueueName: printer.windowsQueueName,
+      profileId: printer.profile.id,
+    },
+    document: {
+      fileName: basename(filePath),
+      sha256: pilotSample.sha256,
+    },
   });
 
-  console.log('\nEl auxiliar terminó sin informar un error.');
+  // Evidencia conservadora: el envío podría comenzar después de esta marca.
+  await recordAttemptEvent(attemptId, {
+    type: 'SEND_STARTED',
+    occurredAt: new Date().toISOString(),
+  });
+
+  console.log(`\nIntento local: ${attemptId}`);
+  console.log('Inicio guardado. Invocando el adaptador...');
+
+  let result: Awaited<ReturnType<typeof printLocalPdf>>;
+
+  try {
+    result = await printLocalPdf({
+      printerId: printer.id,
+      windowsQueueName: printer.windowsQueueName,
+      filePath,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    try {
+      await recordAttemptEvent(attemptId, {
+        type: 'OUTCOME_UNKNOWN',
+        occurredAt: new Date().toISOString(),
+        error: message,
+      });
+    } catch (storageError: unknown) {
+      console.error(
+        'No se pudo guardar el resultado:',
+        storageError instanceof Error
+          ? storageError.message
+          : String(storageError),
+      );
+    }
+
+    console.error(`Intento ${attemptId}: resultado incierto.`);
+    console.error('Revisa el papel y la cola antes de repetir.');
+    throw error;
+  }
+
+  try {
+    if (result.status === 'OUTCOME_UNKNOWN') {
+      await recordAttemptEvent(attemptId, {
+        type: 'OUTCOME_UNKNOWN',
+        occurredAt: result.finishedAt,
+        error: result.error,
+      });
+    } else {
+      await recordAttemptEvent(attemptId, {
+        type: 'AUXILIARY_COMPLETED',
+        occurredAt: result.finishedAt,
+      });
+    }
+  } catch (error: unknown) {
+    console.error(`No se pudo guardar el resultado del intento ${attemptId}.`);
+    console.error(`Resultado observado: ${result.status}`);
+    console.error('El envío pudo ocurrir. No lo repitas automáticamente.');
+    throw error;
+  }
+
   console.log(
-    'Esto no confirma por sí solo aceptación del spooler ni salida de papel.',
+    JSON.stringify(
+      {
+        attemptId,
+        destination: pilotSample.destination,
+        documentSha256: pilotSample.sha256,
+        ...result,
+      },
+      null,
+      2,
+    ),
   );
-  console.log('Comprueba físicamente el resultado antes de repetir la prueba.');
+
+  if (result.status === 'OUTCOME_UNKNOWN') {
+    console.error('\nEl documento pudo haberse impreso.');
+    console.error('Revisa el papel y la cola. No hay reintento automático.');
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(
+    '\nResultado guardado: el auxiliar terminó sin informar errores.',
+  );
+  console.log('No confirma aceptación del spooler ni salida de papel.');
 }
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
 
-  if (sendStarted) {
-    console.error('\nRESULTADO INCIERTO: el documento pudo haberse enviado.');
-    console.error('Revisa el papel y la cola de Windows antes de repetir.');
-  } else {
-    console.error('\nLa prueba se detuvo antes de iniciar el envío.');
-  }
-
-  console.error(`Detalle: ${message}`);
+  console.error(`\nPrueba detenida: ${message}`);
+  console.error(
+    'No repitas un envío anterior si todavía no conoces su resultado.',
+  );
   process.exitCode = 1;
 });
