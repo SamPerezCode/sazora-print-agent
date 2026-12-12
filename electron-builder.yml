@@ -1,0 +1,34 @@
+appId: co.sazora.printagent
+productName: Sazora Print Agent
+directories:
+  output: release
+electronDist: node_modules/electron/dist
+asar: true
+asarUnpack:
+  - node_modules/pdf-to-printer/**/*
+files:
+  - src/desktop/main/**/*.cjs
+  - src/desktop/preload/**/*.cjs
+  - dist/core/**/*
+  - dist/renderer/**/*
+  - resources/pilot-catalog.json
+  - package.json
+extraFiles:
+  - from: docs/manual-usuario.md
+    to: Manual de usuario.md
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  signAndEditExecutable: false
+artifactName: Sazora-Print-Agent-${version}-Setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Sazora Print Agent
+  deleteAppDataOnUninstall: false

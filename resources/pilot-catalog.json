@@ -1,0 +1,10 @@
+{
+  "businessId": "1",
+  "locationId": "1",
+  "locationCode": "POS-CASTELLANA",
+  "locationName": "Le Mokai La Castellana",
+  "preparationAreas": [
+    { "id": "2", "name": "Cocina F11", "isActive": true },
+    { "id": "1", "name": "Barra Castellana", "isActive": true }
+  ]
+}

@@ -1,25 +1,31 @@
 # Sazora Print Agent
 
-Entorno inicial del piloto Windows. Todavía no existe una aplicación ejecutable: el usuario copiará manualmente los componentes y la lógica entregados en el chat.
+Agente Windows que recibe documentos de Sazora API y los imprime en la cola asignada. Incluye emparejamiento, registro de impresoras, asignación de destinos, modo automático y recuperación durable sin relanzar envíos inciertos.
 
-## Entorno
+## Para el usuario
 
-Node.js 22.17 o superior compatible con las dependencias fijadas en package-lock.json, npm y Windows x64. No se ha actualizado Node globalmente.
+Consulta el [manual de usuario](docs/manual-usuario.md), disponible también en la pantalla Ayuda. La operación diaria se hace desde Inicio; pedidos y cobros se gestionan en Sazora Web.
 
-Dependencias: React para interfaz, Electron para escritorio, Vite para desarrollo de interfaz, TypeScript y tsx para motor/herramientas. El adaptador PDF usará pdf-to-printer y su ejecutable SumatraPDF. No requiere instalar SumatraPDF globalmente. Su empaquetado, licencia y comportamiento físico deben revisarse antes de distribuir el producto.
+El instalador Windows x64 se genera en `release/Sazora-Print-Agent-0.1.0-Setup.exe`. El equipo destino no necesita Node.js. Debe instalarse previamente el controlador de la impresora. Cada equipo requiere emparejamiento propio.
 
-Instalación reproducible: `npm ci`.
+## Desarrollo y distribución
 
-Comprobación de formato: `npm run format:check`.
+- `npm ci`: instala las dependencias fijadas.
+- `npm run typecheck`: comprueba TypeScript.
+- `npm run build:desktop`: compila el motor y la interfaz.
+- `npm run start:desktop`: abre el agente en desarrollo con la interfaz compilada.
+- `npm run dist:win`: compila y genera el instalador NSIS x64.
+- `npm run pack:win`: genera la carpeta de aplicación sin instalador.
+- `node --import tsx --test tests/*.test.cjs tests/*.test.ts`: pruebas con API y auxiliar simulados; no imprime.
 
-El comando `npm run typecheck` se utilizará cuando se copie el primer archivo TypeScript; un proyecto sin fuentes no constituye una compilación validada.
+El empaquetado usa Electron local e incluye las dependencias de producción y el auxiliar de pdf-to-printer. No incluye credenciales, PDF locales, registros ni configuración de un negocio. La versión instalada escribe en el perfil del usuario de Windows. El manual se incluye junto al ejecutable. No publica artefactos ni instala servicios durante la compilación.
 
-No hay comandos dev/start/build hasta incorporar los puntos de entrada. Ningún script imprime ni instala un servicio.
+## Pendientes para distribución general
 
-## Documentación
+- Validar instalación, desinstalación y emparejamiento en un segundo equipo Windows.
+- Validar físicamente Ethernet y dos impresoras con destinos separados.
+- Firmar el instalador con un certificado del editor antes de una distribución amplia.
+- Resolver la distribución y actualización de versiones; actualmente es manual.
+- La aplicación no inicia ni activa impresión automáticamente al arrancar Windows. Se abre desde el acceso directo y se activa explícitamente.
 
-- [Estructura](docs/estructura.md)
-- [Decisiones y reglas](docs/decisiones.md)
-- [Prueba local](docs/piloto-local.md)
-
-No modificar repositorios vecinos ni producción.
+Consulta también [modo automático](docs/modo-automatico.md), [ejecución remota](docs/ejecucion-remota.md) y [Ethernet](docs/impresion-ethernet.md). Un auxiliar finalizado no confirma por sí solo salida física de papel.

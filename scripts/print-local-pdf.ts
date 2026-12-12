@@ -12,6 +12,8 @@ import { destinationKey } from '../src/core/printers/printer.types.js';
 
 import { resolvePrinter } from '../src/core/routing/resolve-printer.js';
 
+import { acquirePrinterLock } from '../src/infrastructure/storage/printer-lock.js';
+
 import {
   assertPrinterAvailable,
   printLocalPdf,
@@ -70,109 +72,127 @@ async function main(): Promise<void> {
 
   await verifySample(filePath);
 
-  const attemptId = randomUUID();
-
-  await createAttempt({
-    schemaVersion: 1,
-    attemptId,
-    createdAt: new Date().toISOString(),
-    mode: 'LOCAL_PILOT',
-    destination: pilotSample.destination,
-    printer: {
-      id: printer.id,
-      windowsQueueName: printer.windowsQueueName,
-      profileId: printer.profile.id,
-    },
-    document: {
-      fileName: basename(filePath),
-      sha256: pilotSample.sha256,
-    },
-  });
-
-  // Evidencia conservadora: el envío podría comenzar después de esta marca.
-  await recordAttemptEvent(attemptId, {
-    type: 'SEND_STARTED',
-    occurredAt: new Date().toISOString(),
-  });
-
-  console.log(`\nIntento local: ${attemptId}`);
-  console.log('Inicio guardado. Invocando el adaptador...');
-
-  let result: Awaited<ReturnType<typeof printLocalPdf>>;
+  const printerLock = await acquirePrinterLock(printer.windowsQueueName);
+  let canReleaseLock = false;
 
   try {
-    result = await printLocalPdf({
-      printerId: printer.id,
-      windowsQueueName: printer.windowsQueueName,
-      filePath,
+    const attemptId = randomUUID();
+
+    await createAttempt({
+      schemaVersion: 1,
+      attemptId,
+      createdAt: new Date().toISOString(),
+      mode: 'LOCAL_PILOT',
+      destination: pilotSample.destination,
+      printer: {
+        id: printer.id,
+        windowsQueueName: printer.windowsQueueName,
+        profileId: printer.profile.id,
+      },
+      document: {
+        fileName: basename(filePath),
+        sha256: pilotSample.sha256,
+      },
     });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
+
+    // Evidencia conservadora: el envío podría comenzar después de esta marca.
+    await recordAttemptEvent(attemptId, {
+      type: 'SEND_STARTED',
+      occurredAt: new Date().toISOString(),
+    });
+
+    console.log(`\nIntento local: ${attemptId}`);
+    console.log('Inicio guardado. Invocando el adaptador...');
+
+    let result: Awaited<ReturnType<typeof printLocalPdf>>;
 
     try {
-      await recordAttemptEvent(attemptId, {
-        type: 'OUTCOME_UNKNOWN',
-        occurredAt: new Date().toISOString(),
-        error: message,
+      result = await printLocalPdf({
+        printerId: printer.id,
+        windowsQueueName: printer.windowsQueueName,
+        filePath,
       });
-    } catch (storageError: unknown) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      try {
+        await recordAttemptEvent(attemptId, {
+          type: 'OUTCOME_UNKNOWN',
+          occurredAt: new Date().toISOString(),
+          error: message,
+        });
+      } catch (storageError: unknown) {
+        console.error(
+          'No se pudo guardar el resultado:',
+          storageError instanceof Error
+            ? storageError.message
+            : String(storageError),
+        );
+      }
+
+      console.error(`Intento ${attemptId}: resultado incierto.`);
+      console.error('Revisa el papel y la cola antes de repetir.');
+      throw error;
+    }
+
+    try {
+      if (result.status === 'OUTCOME_UNKNOWN') {
+        await recordAttemptEvent(attemptId, {
+          type: 'OUTCOME_UNKNOWN',
+          occurredAt: result.finishedAt,
+          error: result.error,
+        });
+      } else {
+        await recordAttemptEvent(attemptId, {
+          type: 'AUXILIARY_COMPLETED',
+          occurredAt: result.finishedAt,
+        });
+      }
+    } catch (error: unknown) {
       console.error(
-        'No se pudo guardar el resultado:',
-        storageError instanceof Error
-          ? storageError.message
-          : String(storageError),
+        `No se pudo guardar el resultado del intento ${attemptId}.`,
+      );
+      console.error(`Resultado observado: ${result.status}`);
+      console.error('El envío pudo ocurrir. No lo repitas automáticamente.');
+      throw error;
+    }
+
+    console.log(
+      JSON.stringify(
+        {
+          attemptId,
+          destination: pilotSample.destination,
+          documentSha256: pilotSample.sha256,
+          ...result,
+        },
+        null,
+        2,
+      ),
+    );
+
+    if (result.status === 'OUTCOME_UNKNOWN') {
+      console.error('\nEl documento pudo haberse impreso.');
+      console.error('Revisa el papel y la cola. No hay reintento automático.');
+      process.exitCode = 1;
+      return;
+    }
+
+    canReleaseLock = true;
+
+    console.log(
+      '\nResultado guardado: el auxiliar terminó sin informar errores.',
+    );
+    console.log('No confirma aceptación del spooler ni salida de papel.');
+  } finally {
+    if (canReleaseLock) {
+      await printerLock.release();
+      console.log('Bloqueo de impresora liberado.');
+    } else {
+      console.error(
+        'Bloqueo conservado para revisión. No inicies otro envío a esta impresora.',
       );
     }
-
-    console.error(`Intento ${attemptId}: resultado incierto.`);
-    console.error('Revisa el papel y la cola antes de repetir.');
-    throw error;
   }
-
-  try {
-    if (result.status === 'OUTCOME_UNKNOWN') {
-      await recordAttemptEvent(attemptId, {
-        type: 'OUTCOME_UNKNOWN',
-        occurredAt: result.finishedAt,
-        error: result.error,
-      });
-    } else {
-      await recordAttemptEvent(attemptId, {
-        type: 'AUXILIARY_COMPLETED',
-        occurredAt: result.finishedAt,
-      });
-    }
-  } catch (error: unknown) {
-    console.error(`No se pudo guardar el resultado del intento ${attemptId}.`);
-    console.error(`Resultado observado: ${result.status}`);
-    console.error('El envío pudo ocurrir. No lo repitas automáticamente.');
-    throw error;
-  }
-
-  console.log(
-    JSON.stringify(
-      {
-        attemptId,
-        destination: pilotSample.destination,
-        documentSha256: pilotSample.sha256,
-        ...result,
-      },
-      null,
-      2,
-    ),
-  );
-
-  if (result.status === 'OUTCOME_UNKNOWN') {
-    console.error('\nEl documento pudo haberse impreso.');
-    console.error('Revisa el papel y la cola. No hay reintento automático.');
-    process.exitCode = 1;
-    return;
-  }
-
-  console.log(
-    '\nResultado guardado: el auxiliar terminó sin informar errores.',
-  );
-  console.log('No confirma aceptación del spooler ni salida de papel.');
 }
 
 main().catch((error: unknown) => {
@@ -182,5 +202,6 @@ main().catch((error: unknown) => {
   console.error(
     'No repitas un envío anterior si todavía no conoces su resultado.',
   );
+
   process.exitCode = 1;
 });

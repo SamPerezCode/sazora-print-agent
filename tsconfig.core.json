@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rootDir": "./src",
+    "outDir": "./dist/core",
+    "noEmit": false,
+    "declaration": false,
+    "sourceMap": true,
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": [
+    "src/infrastructure/storage/manual-verification-store.ts",
+    "src/infrastructure/config/destination-assignment-service.ts",
+    "src/infrastructure/config/catalog-service.ts",
+    "src/infrastructure/config/local-config-store.ts",
+    "src/infrastructure/config/config-service.ts",
+    "src/infrastructure/storage/attempt-history.ts",
+    "src/infrastructure/printing/print-pilot-sample.ts"
+  ],
+  "exclude": ["node_modules", "dist", "out"]
+}

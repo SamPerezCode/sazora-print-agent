@@ -4,8 +4,16 @@ import { dirname, resolve } from 'node:path';
 import type { LocalPrinter } from '../../core/printers/printer.types.js';
 export type LocalConfig = {
   schemaVersion: 1;
+  // Opcional únicamente para poder leer la configuración anterior.
+  scope?: LocalScope;
   printers: LocalPrinter[];
 };
+
+import {
+  pilotScope,
+  scopedDestinationKey,
+  type LocalScope,
+} from './pilot-catalog.js';
 
 // Ruta temporal del piloto. No representa la ubicación del futuro servicio.
 export const LOCAL_CONFIG_PATH = resolve('data/local-config.json');
@@ -38,6 +46,16 @@ export function validateLocalConfig(
 
   if (!Array.isArray(value.printers)) {
     throw new Error('La configuración debe contener una lista de impresoras.');
+  }
+
+  if (value.scope !== undefined) {
+    if (
+      !isObject(value.scope) ||
+      value.scope.businessId !== pilotScope.businessId ||
+      value.scope.locationId !== pilotScope.locationId
+    ) {
+      throw new Error('Este piloto solo admite negocio 1 y sede 1.');
+    }
   }
 
   const printerIds = new Set<string>();
@@ -108,6 +126,15 @@ export function validateLocalConfig(
         throw new Error('Destino inválido.');
       }
 
+      if (
+        destination.kind === 'PREPARATION_AREA' &&
+        value.scope === undefined
+      ) {
+        throw new Error(
+          'Debes vincular explícitamente la configuración a la sede antes de asignar áreas.',
+        );
+      }
+
       let key: string;
 
       if (destination.kind === 'CUSTOMER_DOCUMENTS') {
@@ -121,6 +148,22 @@ export function validateLocalConfig(
         key = `PREPARATION_AREA:${destination.preparationAreaId}`;
       } else {
         throw new Error('Tipo de destino no admitido.');
+      }
+
+      if (value.scope !== undefined) {
+        const destinationId = scopedDestinationKey(
+          pilotScope,
+          destination.kind === 'CUSTOMER_DOCUMENTS'
+            ? { kind: 'CUSTOMER_DOCUMENTS' }
+            : {
+                kind: 'PREPARATION_AREA',
+                preparationAreaId: destination.preparationAreaId as string,
+              },
+        );
+
+        // Conservar referencias históricas aunque un área se retire del catálogo.
+        // Una nueva asignación debe validar disponibilidad contra el catálogo vigente.
+        key = destinationId;
       }
 
       if (assignedDestinations.has(key)) {

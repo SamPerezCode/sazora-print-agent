@@ -6,6 +6,8 @@ export type PrintAttempt = {
   createdAt: string;
   mode: 'LOCAL_PILOT';
   destination: PrintDestination;
+  destinationName?: string;
+  scope?: { businessId: string; locationId: string };
   printer: {
     id: string;
     windowsQueueName: string;
@@ -14,6 +16,9 @@ export type PrintAttempt = {
   document: {
     fileName: string;
     sha256: string;
+    sampleId?: string;
+    pdfPageWidthMm?: number;
+    pageCount?: number;
   };
 };
 
