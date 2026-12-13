@@ -12,18 +12,22 @@ files:
   - dist/core/**/*
   - dist/renderer/**/*
   - resources/pilot-catalog.json
+  - resources/branding/**/*
   - package.json
 extraFiles:
   - from: docs/manual-usuario.md
     to: Manual de usuario.md
 win:
+  icon: resources/branding/sazora.ico
   target:
     - target: nsis
       arch:
         - x64
-  signAndEditExecutable: false
+  signExecutable: false
 artifactName: Sazora-Print-Agent-${version}-Setup.${ext}
 nsis:
+  installerIcon: resources/branding/sazora.ico
+  uninstallerIcon: resources/branding/sazora.ico
   oneClick: false
   perMachine: false
   allowElevation: false

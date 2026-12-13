@@ -11,6 +11,7 @@ const { pathToFileURL } = require('node:url');
 const { open: openFile } = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 const development = process.argv.includes('--dev');
+if (process.platform === 'win32') app.setAppUserModelId('co.sazora.printagent');
 
 // Una instalación debe escribir en el perfil del usuario, nunca en Program Files.
 if (app.isPackaged) {
@@ -828,6 +829,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 650,
     title: 'Sazora Print Agent',
+    icon: path.join(__dirname, '../../../resources/branding/sazora.ico'),
     backgroundColor: '#f3f6fa',
     autoHideMenuBar: true,
     webPreferences: {

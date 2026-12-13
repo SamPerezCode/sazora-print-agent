@@ -5,7 +5,7 @@ El agente conecta las impresoras de un computador Windows con Sazora Web. Los pe
 ## Instalación en otro equipo
 
 1. Usa Windows de 64 bits e instala el controlador del fabricante de tu impresora. Comprueba primero que Windows pueda imprimir.
-2. Ejecuta `Sazora-Print-Agent-0.1.0-Setup.exe`, elige la carpeta y termina la instalación. Se crean accesos en el escritorio y el menú Inicio. No necesitas Node.js ni ejecutar comandos.
+2. Ejecuta `Sazora-Print-Agent-0.1.1-Setup.exe`, elige la carpeta y termina la instalación. Se crean accesos en el escritorio y el menú Inicio. No necesitas Node.js ni ejecutar comandos.
 3. Abre Sazora Print Agent desde el acceso directo. La impresión comienza pausada.
 4. Conecta el equipo con un código propio, registra sus impresoras y configura los destinos como se explica abajo.
 

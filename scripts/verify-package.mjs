@@ -20,11 +20,24 @@ for (const file of [
   'src/desktop/preload/preload.cjs',
   'dist/renderer/index.html',
   'dist/core/adapters/windows/windows-pdf-printer.js',
+  'resources/branding/sazora.ico',
+  'resources/branding/sazora.png',
 ]) {
   assert.ok(entries.includes(`/${file}`), `Falta ${file}`);
 }
 const metadata = JSON.parse(extractFile(archive, 'package.json').toString());
 assert.equal(metadata.main, 'src/desktop/main/main.cjs');
+for (const file of [
+  metadata.main,
+  'dist/renderer/index.html',
+  'resources/branding/sazora.ico',
+]) {
+  assert.deepEqual(
+    extractFile(archive, normalize(file)),
+    await readFile(file),
+    `El paquete debe incluir la versión actual de ${file}`,
+  );
+}
 assert.ok(
   extractFile(archive, normalize(metadata.main))
     .toString()

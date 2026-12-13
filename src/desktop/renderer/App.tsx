@@ -13,6 +13,7 @@ import { CatalogPanel } from './features/config/CatalogPanel.js';
 import { DestinationAssignmentEditor } from './features/config/DestinationAssignmentEditor.js';
 import { HelpPanel } from './features/agent/HelpPanel.js';
 import type { RemoteConnection } from './agent-api.js';
+import sazoraLogo from '../../../resources/branding/sazora.png';
 
 const pages = [
   {
@@ -73,7 +74,16 @@ export function App() {
     <div className="min-h-screen bg-background text-foreground md:flex">
       <aside className="flex shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-60">
         <div className="flex items-center gap-3 px-3 py-6">
-          <span className="text-4xl font-black text-primary">S</span>
+          <span
+            className="relative h-18 w-10 shrink-0 overflow-hidden"
+            aria-hidden="true"
+          >
+            <img
+              src={sazoraLogo}
+              alt=""
+              className="absolute -left-11 -top-5 w-32 max-w-none"
+            />
+          </span>
           <div>
             <div className="font-bold tracking-wide">SAZORA</div>
             <p className="text-sm opacity-75">Agente de impresión</p>
