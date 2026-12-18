@@ -1,5 +1,9 @@
 export const helpTopics = [
   {
+    title: 'Cambiar el nombre de una impresora',
+    text: 'Pausa la impresión desde Inicio. En Impresoras y destinos, busca Impresoras registradas y pulsa Actualizar impresoras. Selecciona Editar nombre, escribe el nombre y guarda. Después pulsa Actualizar destinos para verlo en las asignaciones. Se conserva la misma impresora, conexión y formato; no necesitas registrarla nuevamente. Si no se confirma el cambio, actualiza la lista para comprobarlo antes de volver a editar.',
+  },
+  {
     title: '1. Conectar un computador nuevo',
     text: 'Instala el controlador de la impresora en Windows y comprueba que aparezca allí. En Conexión, escribe la dirección HTTPS de tu API, un nombre para este computador y el código temporal que genere el administrador en Sazora. El código se usa completo y vence; no es tu contraseña ni tu token personal. Cada computador necesita su propio emparejamiento.',
   },

@@ -1,6 +1,6 @@
 {
   "name": "sazora-print-agent",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Agente de impresión Sazora para Windows",
   "main": "src/desktop/main/main.cjs",

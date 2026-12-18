@@ -92,6 +92,21 @@ export type ChangePrinterQueueResponse =
 declare global {
   interface Window {
     sazoraAgent?: {
+      renameRemotePrinter: (request: {
+        printerId: string;
+        name: string;
+        expectedName: string;
+      }) => Promise<
+        | {
+            ok: true;
+            printer: {
+              printerId: string;
+              name: string;
+              localQueueName: string;
+            };
+          }
+        | { ok: false; error: string }
+      >;
       automaticStatus: () => Promise<AutomaticResponse>;
       startAutomatic: () => Promise<AutomaticResponse>;
       stopAutomatic: () => Promise<AutomaticResponse>;

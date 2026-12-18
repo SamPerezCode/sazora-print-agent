@@ -188,6 +188,19 @@ function registerHandlers() {
       return { ok: false, error: error.message };
     }
   });
+  ipcMain.handle('remote:rename-printer', async (event, input) => {
+    validateSender(event);
+    try {
+      const automatic = automaticPrinting.status();
+      if (automatic.enabled || automatic.inFlight)
+        throw new Error(
+          'Pausa la impresión y espera a que termine el envío antes de editar.',
+        );
+      return { ok: true, printer: await remote.renamePrinter(input) };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  });
   for (const [channel, action] of [
     ['remote:inbox', () => remote.readInbox()],
     ['remote:receive-document', () => remote.receiveDocument()],

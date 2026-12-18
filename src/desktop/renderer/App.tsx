@@ -3,6 +3,7 @@ import { Home, Printer, Settings, CircleHelp, Wrench } from 'lucide-react';
 import { RemoteConnectionPanel } from './features/config/RemoteConnectionPanel.js';
 import { RemotePrinterPanel } from './features/config/RemotePrinterPanel.js';
 import { RemoteDestinationsPanel } from './features/config/RemoteDestinationsPanel.js';
+import { RegisteredPrintersPanel } from './features/config/RegisteredPrintersPanel.js';
 import { RemoteInboxPanel } from './features/printing/RemoteInboxPanel.js';
 import { WindowsPrintersPanel } from './features/printers/WindowsPrintersPanel.js';
 import { LocalConfigPanel } from './features/config/LocalConfigPanel.js';
@@ -200,6 +201,7 @@ export function App() {
             varios destinos.
           </p>
           <RemoteDestinationsPanel />
+          <RegisteredPrintersPanel />
           <details className="mb-5 rounded-xl border bg-card p-5">
             <summary className="cursor-pointer font-semibold">
               Agregar una impresora USB o de red

@@ -1,6 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('sazoraAgent', {
+  renameRemotePrinter: (request) =>
+    ipcRenderer.invoke('remote:rename-printer', {
+      printerId: request.printerId,
+      name: request.name,
+      expectedName: request.expectedName,
+    }),
   automaticStatus: () => ipcRenderer.invoke('automatic:status'),
   startAutomatic: () => ipcRenderer.invoke('automatic:start'),
   stopAutomatic: () => ipcRenderer.invoke('automatic:stop'),

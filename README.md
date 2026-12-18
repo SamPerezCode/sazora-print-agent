@@ -6,7 +6,7 @@ Agente Windows que recibe documentos de Sazora API y los imprime en la cola asig
 
 Consulta el [manual de usuario](docs/manual-usuario.md), disponible también en la pantalla Ayuda. La operación diaria se hace desde Inicio; pedidos y cobros se gestionan en Sazora Web.
 
-El instalador Windows x64 se genera en `release/Sazora-Print-Agent-0.1.1-Setup.exe`. El equipo destino no necesita Node.js. Debe instalarse previamente el controlador de la impresora. Cada equipo requiere emparejamiento propio.
+El instalador Windows x64 se genera en `release/Sazora-Print-Agent-0.1.2-Setup.exe`. El equipo destino no necesita Node.js. Debe instalarse previamente el controlador de la impresora. Cada equipo requiere emparejamiento propio.
 
 ## Desarrollo y distribución
 

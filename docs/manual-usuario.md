@@ -5,7 +5,7 @@ El agente conecta las impresoras de un computador Windows con Sazora Web. Los pe
 ## Instalación en otro equipo
 
 1. Usa Windows de 64 bits e instala el controlador del fabricante de tu impresora. Comprueba primero que Windows pueda imprimir.
-2. Ejecuta `Sazora-Print-Agent-0.1.1-Setup.exe`, elige la carpeta y termina la instalación. Se crean accesos en el escritorio y el menú Inicio. No necesitas Node.js ni ejecutar comandos.
+2. Ejecuta `Sazora-Print-Agent-0.1.2-Setup.exe`, elige la carpeta y termina la instalación. Se crean accesos en el escritorio y el menú Inicio. No necesitas Node.js ni ejecutar comandos.
 3. Abre Sazora Print Agent desde el acceso directo. La impresión comienza pausada.
 4. Conecta el equipo con un código propio, registra sus impresoras y configura los destinos como se explica abajo.
 
@@ -38,6 +38,14 @@ Estas acciones quedan deshabilitadas mientras la impresión automática está en
 ## Impresoras y destinos
 
 Pausa primero la impresión desde Inicio.
+
+### Cambiar el nombre de una impresora existente
+
+En **Impresoras registradas**, pulsa **Actualizar impresoras**. Busca la impresora, pulsa **Editar nombre**, escribe el nuevo nombre y pulsa **Guardar nombre**. **Cancelar** cierra la edición sin enviar cambios. Después pulsa **Actualizar destinos** para que los desplegables muestren el nombre nuevo.
+
+Esta acción conserva el identificador, la conexión de Windows, el perfil, el estado y las asignaciones. No cambia el nombre de la impresora en Windows ni crea otra impresora. Si hay un trabajo activo o incierto, el backend puede impedir el cambio; resuelve ese trabajo antes. Si se pierde la respuesta, actualiza la lista antes de volver a editar.
+
+### Registrar una impresora nueva
 
 1. Abre **Agregar una impresora USB o de red** y pulsa **Buscar impresoras**.
 2. Selecciona la impresora instalada en Windows. No elijas una impresora virtual ni registres dos veces el mismo equipo físico.

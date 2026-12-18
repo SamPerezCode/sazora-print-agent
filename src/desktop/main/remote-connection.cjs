@@ -570,7 +570,7 @@ function createRemoteConnection({
             ))
         )
           throw new Error(
-            'El registro remoto cambió. Revisa su perfil y estado en Sazora antes de continuar.',
+            'El registro remoto cambió. Para cambiar el nombre, usa Impresoras registradas → Editar nombre. Para cambios de perfil o estado, revisa la configuración en Sazora.',
           );
         if (entry && JSON.stringify(entry.body) !== JSON.stringify(body))
           throw new Error(
@@ -600,6 +600,122 @@ function createRemoteConnection({
         }
         context = null;
         return { printerId: entry.printerId, ...entry.body };
+      }),
+    renamePrinter: (input) =>
+      exclusive(async () => {
+        if (
+          !input ||
+          Object.keys(input).sort().join(',') !==
+            'expectedName,name,printerId' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            input.printerId,
+          ) ||
+          typeof input.name !== 'string' ||
+          !input.name.trim() ||
+          input.name.trim().length > 120 ||
+          typeof input.expectedName !== 'string'
+        )
+          throw new Error(
+            'Selecciona una impresora y un nombre de hasta 120 caracteres.',
+          );
+        const state = await read();
+        if (state?.status !== 'PAIRED')
+          throw new Error('Primero conecta este equipo con Sazora.');
+        const getPrinter = async () => {
+          const data = await request(state, '/api/print-agent/context');
+          if (
+            data.contractVersion !== 1 ||
+            String(data.agent?.id ?? data.agent?.agentId) !== state.agentId ||
+            String(data.agent?.businessId) !== state.businessId ||
+            String(data.agent?.locationId) !== state.locationId ||
+            !Array.isArray(data.printers)
+          )
+            throw new Error(
+              'No se pudo comprobar la sede y el equipo de la impresora.',
+            );
+          const printer = data.printers.find((p) => p.id === input.printerId);
+          if (
+            !printer ||
+            (printer.agentId && printer.agentId !== state.agentId) ||
+            !printer.profile
+          )
+            throw new Error(
+              'La impresora no pertenece a este equipo o su perfil no está disponible.',
+            );
+          return printer;
+        };
+        const current = await getPrinter();
+        const name = input.name.trim();
+        if (current.name !== input.expectedName && current.name !== name)
+          throw new Error(
+            'El nombre cambió en Sazora. Actualiza la lista antes de editarlo.',
+          );
+        // El renderer solo proporciona el nombre: cola, perfil y estado vienen de la API.
+        const body = {
+          name,
+          localQueueName: current.localQueueName,
+          profile: current.profile,
+          isActive: current.isActive,
+        };
+        let putError;
+        if (current.name !== name) {
+          try {
+            await request(
+              state,
+              `/api/print-agent/printers/${current.id}`,
+              body,
+              true,
+              'PUT',
+            );
+          } catch (error) {
+            putError = error;
+          }
+        }
+        // Conciliar incluso si se perdió la respuesta. Nunca crear otro UUID.
+        let confirmed;
+        try {
+          confirmed = await getPrinter();
+        } catch {
+          throw new Error(
+            'No se pudo confirmar el cambio. Actualiza las impresoras antes de volver a editar.',
+          );
+        }
+        if (confirmed.name !== name) {
+          if (putError) throw putError;
+          throw new Error(
+            'El cambio no quedó confirmado. Actualiza las impresoras para revisar el nombre.',
+          );
+        }
+        const registryPath = path.join(directory, 'printers.json');
+        try {
+          const registry = JSON.parse(await readFile(registryPath, 'utf8'));
+          if (registry.schemaVersion !== 1 || !Array.isArray(registry.printers))
+            throw new Error('Registro local inválido.');
+          const entry = registry.printers.find(
+            (p) => p.agentId === state.agentId && p.printerId === confirmed.id,
+          );
+          if (entry) {
+            entry.body = {
+              name: confirmed.name,
+              localQueueName: confirmed.localQueueName,
+              profile: confirmed.profile,
+              isActive: confirmed.isActive,
+            };
+            entry.status = 'REGISTERED';
+            await write(registry, registryPath);
+          }
+        } catch (error) {
+          if (error.code !== 'ENOENT')
+            throw new Error(
+              'El nombre cambió en Sazora, pero no se pudo actualizar su registro local. Actualiza para comprobarlo.',
+            );
+        }
+        context = null;
+        return {
+          printerId: confirmed.id,
+          name: confirmed.name,
+          localQueueName: confirmed.localQueueName,
+        };
       }),
     read: async () => view(await read()),
     enroll: (input) =>
